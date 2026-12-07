@@ -1,0 +1,47 @@
+name: Stage the public SOTE portal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out verified public portal snapshot
+        uses: actions/checkout@v4
+        with:
+          repository: student-operated-technology-ecosystem/sote-command-portal
+          ref: 56e820a5a297a245047c2cfa98d84ff97bb7b279
+          path: portal
+          persist-credentials: false
+      - name: Stage tracked assets without production domain settings
+        run: |
+          set -euo pipefail
+          mkdir site
+          git -C portal archive HEAD | tar -x -C site
+          rm -rf site/.github site/CNAME
+          test -f site/index.html
+          test -f site/knowledge-studio.html
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy staging site
+        id: deployment
+        uses: actions/deploy-pages@v5
